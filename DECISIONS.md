@@ -1,6 +1,6 @@
 # Decisions
 
-Agreed with the owner on 2026-12-21. Nothing is built yet.
+Agreed with the owner on 2026-12-21. The recording proof is written but hasn't run on a phone yet.
 
 ## Product
 
@@ -60,6 +60,20 @@ Developer reports, none from a real Duo:
 - Outer display 466×678 pt. Inner 669×951 pt, regular × regular, phone idiom.
 - Accounts conflict on whether the system globe and mic buttons crowd
   third-party keyboards, and on whether `needsInputModeSwitchKey` is reliable.
+
+Seen in the iPhone Duo simulator, closed, iOS 27.1, built with the 27.0 SDK.
+Not yet checked on the phone or open:
+
+- iOS draws its own globe and mic over the keyboard's bottom left and right
+  corners, on top of our controls. The safe area doesn't include them.
+- `needsInputModeSwitchKey` is false there, which matches the system globe.
+- The keyboard can use about 110 pt and still clear them, but a 50 pt strip with
+  controls on the right has to avoid the system mic.
+- The app is letterboxed, with a black band on the right, while Settings fills
+  the screen. The older SDK is the likely cause.
+- `SpeechTranscriber` is unavailable in the simulator, so speech needs the phone.
+- With Full Access, the hidden recording page loads in the keyboard at 25 MB.
+  Recording wasn't tried there.
 
 ## Before the App Store
 

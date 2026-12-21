@@ -1,0 +1,95 @@
+# XcodeGen spec and the source of truth for the project, both Info.plists and
+# both entitlements. Run `xcodegen generate` after changing it.
+name: Shorthand
+options:
+  bundleIdPrefix: com.bvj303
+  deploymentTarget:
+    iOS: "27.0"
+  developmentLanguage: en
+settings:
+  base:
+    # Both targets inherit these, so the app and keyboard can't drift apart.
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    APP_GROUP_ID: group.com.bvj303.shorthand
+    DEVELOPMENT_TEAM: 89R449GG5Z
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Shorthand:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: ShorthandKeyboard
+        embed: true
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Shorthand
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP_ID)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSMicrophoneUsageDescription: &mic >-
+          Shorthand listens only while you dictate. Speech becomes text on this
+          iPhone, and audio is never saved.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bvj303.shorthand
+  ShorthandKeyboard:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard, Shared]
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Shorthand
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP_ID)
+        NSMicrophoneUsageDescription: *mic
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bvj303.shorthand.keyboard
+  ShorthandTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Shorthand
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Shorthand:
+    build:
+      targets:
+        Shorthand: all
+        ShorthandTests: [test]
+    test:
+      targets: [ShorthandTests]
+    run:
+      config: Debug

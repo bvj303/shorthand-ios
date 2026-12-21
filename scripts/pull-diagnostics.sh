@@ -8,5 +8,5 @@ out="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/build/diagnostics"
 mkdir -p "$out"
 xcrun devicectl device copy from --device "$device" \
   --domain-type appGroupDataContainer --domain-identifier group.com.bvj303.shorthand \
-  --source diagnostics.log --destination "$out/diagnostics.log" --quiet
+  --source Library/Caches/diagnostics.log --destination "$out/diagnostics.log" --quiet
 cat "$out/diagnostics.log"

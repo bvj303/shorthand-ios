@@ -46,7 +46,10 @@ enum Diagnostics {
         let process = Bundle.main.bundleIdentifier?.hasSuffix(".keyboard") == true ? "kbd" : "app"
         let line = "\(Date().ISO8601Format(.iso8601(timeZone: .gmt, includingFractionalSeconds: true))) \(process) \(message)\n"
         queue.async {
-            guard let url = AppGroup.container?.appendingPathComponent("diagnostics.log") else { return }
+            // Developer tools can only copy from a container's standard folders.
+            guard let folder = AppGroup.container?.appendingPathComponent("Library/Caches") else { return }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("diagnostics.log")
             if !FileManager.default.fileExists(atPath: url.path) {
                 FileManager.default.createFile(atPath: url.path, contents: nil)
             }

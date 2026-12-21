@@ -16,6 +16,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1"
+packages:
+  LocalSpeech:
+    path: Packages/LocalSpeech
 targets:
   Shorthand:
     type: application
@@ -53,6 +56,8 @@ targets:
     type: app-extension
     platform: iOS
     sources: [Keyboard, Shared]
+    dependencies:
+      - package: LocalSpeech
     entitlements:
       path: Keyboard/Keyboard.entitlements
       properties:

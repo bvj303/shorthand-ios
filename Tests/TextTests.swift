@@ -50,12 +50,23 @@ struct SpacingTests {
     }
 }
 
-struct WordDroppingTests {
+struct RemainderTests {
     @Test(arguments: [
-        ("one two three", 0, "one two three"), ("one two three", 2, "three"),
-        ("One, two.\nThree", 2, "Three"), ("one", 1, ""), ("one", 5, ""), ("", 1, ""),
+        ("one two three", "", "one two three"), ("one two three", "One, two", "three"),
+        ("One, two.\nThree", "one two", "Three"), ("one", "one", ""), ("", "one", ""),
+        // Another engine, or a later guess, can hear the kept words differently.
+        ("The weather is nice", "The whether", "is nice"),
+        ("25 people came today", "twenty five", "people came today"),
+        ("Let's deploy to Kubernetes now please", "Let's deploy to cuba needs", "now please"),
+        ("I went home and then slept", "I went a home", "and then slept"),
     ])
-    func dropsLeadingWords(text: String, count: Int, expected: String) {
-        #expect(DictatedText.dropping(words: count, from: text) == expected)
+    func dropsWordsAlreadyKept(text: String, kept: String, expected: String) {
+        #expect(DictatedText.remainder(of: text, after: kept) == expected)
+    }
+
+    @Test func staysAlignedInALongDictation() {
+        let words = (0..<450).map { "word\($0)" }
+        let text = (words + ["the", "end"]).joined(separator: " ")
+        #expect(DictatedText.remainder(of: text, after: words.joined(separator: " ")) == "the end")
     }
 }

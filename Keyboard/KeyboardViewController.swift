@@ -5,8 +5,9 @@ final class KeyboardViewController: UIInputViewController {
     private static let session: DictationSession = {
         #if DEBUG
         if ScriptedDictation.isOn { return ScriptedDictation.makeSession() }
+        if SampleDictation.isOn { return SampleDictation.makeSession() }
         #endif
-        return DictationSession { WebMicCapture(host: $0) }
+        return DictationSession(makeEngine: { $0.makeKeyboardEngine() }) { WebMicCapture(host: $0) }
     }()
 
     private let strip = StripView()
@@ -60,6 +61,9 @@ final class KeyboardViewController: UIInputViewController {
         }
         settings.store.set(true, forKey: Settings.Key.keyboardReady)
         session.attach(self, host: view)
+        #if DEBUG
+        SampleDictation.run(session)
+        #endif
     }
 
     override func viewWillDisappear(_ animated: Bool) {

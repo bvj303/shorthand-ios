@@ -20,6 +20,7 @@ struct SetupView: View {
     @Environment(\.openURL) private var openURL
     @State private var microphone = AVAudioApplication.shared.recordPermission
     @State private var model = Model.checking
+    @State private var downloads = ModelDownloads()
     @State private var text = ""
     @FocusState private var testing: Bool
 
@@ -55,10 +56,11 @@ struct SetupView: View {
                     Picker("Speech engine", selection: $engine) {
                         ForEach(EngineChoice.allCases) { Text($0.name).tag($0) }
                     }
+                    if let choice = engine.model { ModelRow(model: choice, downloads: downloads) }
                 } header: {
                     Text("Settings")
                 } footer: {
-                    Text("Changes apply the next time the keyboard opens.")
+                    Text(engineNote)
                 }
             }
             .navigationTitle("Shorthand")
@@ -73,7 +75,17 @@ struct SetupView: View {
         }
         #if DEBUG
         // Opens straight to the keyboard for layout checks.
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("-focusTestBox") { testing = true } }
+        .onAppear {
+            let arguments = ProcessInfo.processInfo.arguments
+            // Picks and downloads an engine, for measuring one on a phone.
+            if let flag = arguments.firstIndex(of: "-useEngine"), flag + 1 < arguments.count,
+               let choice = EngineChoice(rawValue: arguments[flag + 1]) {
+                engine = choice
+                if let model = choice.model, downloads.state(of: model) != .installed { downloads.start(model) }
+            }
+            Settings.store.set(arguments.contains("-playSamples"), forKey: "playSamples")
+            if arguments.contains("-focusTestBox") { testing = true }
+        }
         #endif
     }
 
@@ -82,6 +94,16 @@ struct SetupView: View {
         case .granted: "Allowed"
         case .denied: "Off. Turn it on in Settings"
         default: "Not asked yet"
+        }
+    }
+
+    private var engineNote: String {
+        let applies = "Changes apply the next time the keyboard opens."
+        let correction = "Apple's engine types while you talk, then this one corrects the text when you stop. The first use after a download can take a while to get ready."
+        return switch engine {
+        case .speech, .dictation: applies
+        case .fluid: "\(correction) \(applies)\n\nFluid Speech Mini by FluidVoice, CC BY 4.0. Built on Parakeet by NVIDIA and Parakeet Ultra by Moondream."
+        case .cohere: "\(correction) \(applies)\n\nCohere Transcribe 2.0 Nano by Cohere Labs, Apache 2.0."
         }
     }
 
@@ -96,7 +118,7 @@ struct SetupView: View {
     private func prepareModel() async {
         model = .checking
         do {
-            try await engine.makeEngine().prepare()
+            try await AppleSpeechEngine(kind: engine.live).prepare()
             model = .ready
         } catch {
             guard !Task.isCancelled else { return }

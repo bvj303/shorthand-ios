@@ -304,6 +304,35 @@ struct DictationSessionTests {
         #expect(display.finished == ["Hello."])
     }
 
+    @Test func correctedWordsLineUpAfterAFold() async {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        engine.utterances[0].hear("Deploy to cuba needs")
+        let newDisplay = FakeDisplay()
+        session.attach(newDisplay, host: UIView())
+        engine.utterances[0].hear("Deploy to cuba needs right now")
+        engine.utterances[0].result = .success("Deploy to Kubernetes right now.")
+        session.stop()
+        mic.onEvent?(.stopped)
+        await wait { !newDisplay.finished.isEmpty }
+        #expect(newDisplay.finished == ["right now."])
+    }
+
+    @Test func silenceTypesNothing() async {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        engine.utterances[0].hear("..")
+        engine.utterances[0].result = .success("..")
+        session.stop()
+        mic.onEvent?(.stopped)
+        await wait { session.phase == .idle }
+        #expect(display.heard.isEmpty)
+        #expect(display.finished.isEmpty)
+        #expect(display.messages == ["No speech heard"])
+    }
+
     @Test func theNextDictationStartsFresh() async {
         let session = makeSession()
         for _ in 0..<2 {

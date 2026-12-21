@@ -62,14 +62,61 @@ enum DictatedText {
         while let last = text.last, matches(last) { text.removeLast() }
     }
 
-    static func wordCount(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
+    static func hasWords(_ text: String) -> Bool { text.contains { $0.isLetter || $0.isNumber } }
 
-    /// Counts words instead of comparing them, because a recognizer can still
-    /// change the punctuation and capitals of words it already reported.
-    static func dropping(words count: Int, from text: String) -> String {
-        guard count > 0 else { return text }
-        let words = text.split(maxSplits: count, whereSeparator: \.isWhitespace)
-        return words.count > count ? String(words[count].drop(while: \.isWhitespace)) : ""
+    /// What follows the words of `kept` in `text`. The two can differ, because a
+    /// recognizer changes its mind and a second engine can hear other words, so
+    /// this finds the cut where they line up best.
+    static func remainder(of text: String, after kept: String) -> String {
+        let old = kept.split(whereSeparator: \.isWhitespace).map(plain)
+        guard !old.isEmpty else { return text }
+        let words = text.split(whereSeparator: \.isWhitespace)
+        let new = words.map(plain)
+        // Edit distance over words, kept near the diagonal so that a long
+        // dictation stays quick. row[j] compares all of `old` so far to new[..<j].
+        // Two words can match one, as in "cuba needs" and "Kubernetes".
+        let gap = 0.6, reach = 12
+        var row = (0...new.count).map { Double($0) * gap }
+        var earlier = row
+        for (i, word) in old.enumerated() {
+            var next = [Double](repeating: .infinity, count: new.count + 1)
+            if i < reach { next[0] = Double(i + 1) * gap }
+            for j in stride(from: max(1, i + 1 - reach), through: min(new.count, i + 1 + reach), by: 1) {
+                next[j] = min(row[j] + gap, next[j - 1] + gap, row[j - 1] + difference(word, new[j - 1]))
+                if i > 0 { next[j] = min(next[j], earlier[j - 1] + difference(old[i - 1] + word, new[j - 1])) }
+                if j > 1 { next[j] = min(next[j], row[j - 2] + difference(word, new[j - 2] + new[j - 1])) }
+            }
+            earlier = row
+            row = next
+        }
+        guard let best = row.min(), best.isFinite else { return dropFirst(old.count, of: words, in: text) }
+        let cut = row.indices.filter { row[$0] - best < 1e-9 }.min { abs($0 - old.count) < abs($1 - old.count) }
+        return dropFirst(cut ?? old.count, of: words, in: text)
+    }
+
+    private static func dropFirst(_ count: Int, of words: [Substring], in text: String) -> String {
+        count < words.count ? String(text[words[count].startIndex...]) : ""
+    }
+
+    private static func plain(_ word: Substring) -> [Character] {
+        Array(word.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// 0 for the same word, up to 1 for words with nothing in common.
+    private static func difference(_ a: [Character], _ b: [Character]) -> Double {
+        if a == b { return 0 }
+        guard !a.isEmpty, !b.isEmpty else { return 1 }
+        var row = Array(0...b.count)
+        for (i, x) in a.enumerated() {
+            var diagonal = row[0]
+            row[0] = i + 1
+            for (j, y) in b.enumerated() {
+                let next = min(row[j + 1] + 1, row[j] + 1, diagonal + (x == y ? 0 : 1))
+                diagonal = row[j + 1]
+                row[j + 1] = next
+            }
+        }
+        return Double(row[b.count]) / Double(max(a.count, b.count))
     }
 
     /// Adds a leading space when the text would otherwise run into the word

@@ -1,20 +1,27 @@
 import Foundation
 
 enum EngineChoice: String, CaseIterable, Identifiable {
-    case speech, dictation
+    case speech, dictation, fluid, cohere
 
     var id: Self { self }
     var name: String {
         switch self {
         case .speech: "Apple Speech"
         case .dictation: "Apple Dictation"
+        case .fluid: "Fluid Speech Mini"
+        case .cohere: "Cohere Nano"
         }
     }
 
-    @MainActor func makeEngine() -> any SpeechEngine {
+    /// Which of Apple's recognizers types while the owner talks.
+    var live: AppleSpeechEngine.Kind { self == .dictation ? .dictation : .speech }
+
+    /// The downloaded model that corrects the live text on stop.
+    var model: LocalModel? {
         switch self {
-        case .speech: AppleSpeechEngine(kind: .speech)
-        case .dictation: AppleSpeechEngine(kind: .dictation)
+        case .speech, .dictation: nil
+        case .fluid: .fluid
+        case .cohere: .cohere
         }
     }
 }

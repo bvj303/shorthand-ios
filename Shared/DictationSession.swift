@@ -54,7 +54,7 @@ final class DictationSession {
     /// What the current display has typed for this dictation.
     private var typed = ""
     /// Words of this dictation that an earlier display typed and kept.
-    private var keptWords = 0
+    private var kept = ""
     private var attempt = 1
     private var stopping = false
     private var tappedAt = Date()
@@ -65,7 +65,7 @@ final class DictationSession {
     private var unhealthyRebuilds = 0
 
     init(settings: Settings = Settings(), limits: Limits = Limits(),
-         makeEngine: @escaping (EngineChoice) -> any SpeechEngine = { $0.makeEngine() },
+         makeEngine: @escaping (EngineChoice) -> any SpeechEngine,
          makeMicrophone: @escaping (UIView) -> any Microphone) {
         self.settings = settings
         self.limits = limits
@@ -82,7 +82,7 @@ final class DictationSession {
             keepTyped()
             // The app can still hold the old view's words as unsettled, where
             // the new view's first words would replace them.
-            if keptWords > 0 { display.dictationKeepTyped() }
+            if !kept.isEmpty { display.dictationKeepTyped() }
         }
         self.display = display
         self.host = host
@@ -141,6 +141,10 @@ final class DictationSession {
         }
     }
 
+    #if DEBUG
+    func waitUntilPrepared() async { await preparation?.value }
+    #endif
+
     private func readyMicrophone(in host: UIView) {
         if microphone?.isHosted(in: host) != true { rebuildMicrophone(in: host) }
     }
@@ -166,7 +170,7 @@ final class DictationSession {
         heardWords = false
         undelivered = nil
         typed = ""
-        keptWords = 0
+        kept = ""
         phase = .starting
         utterance = engine.makeUtterance { [weak self] in self?.heard($0) }
         microphone?.start()
@@ -287,8 +291,9 @@ final class DictationSession {
     }
 
     private func type(_ raw: String) {
-        let text = DictatedText.dropping(words: keptWords, from: settings.clean(raw))
-        guard let display, text != typed else { return }
+        let text = DictatedText.remainder(of: settings.clean(raw), after: kept)
+        // Apple's recognizer can report silence as "..".
+        guard let display, text != typed, DictatedText.hasWords(text) else { return }
         typed = text
         display.dictationHeard(text)
     }
@@ -297,7 +302,7 @@ final class DictationSession {
     /// next carries on after it.
     private func keepTyped() {
         guard !typed.isEmpty else { return }
-        keptWords += DictatedText.wordCount(typed)
+        kept += " " + typed
         typed = ""
         display?.dictationKeepTyped()
     }
@@ -329,8 +334,9 @@ final class DictationSession {
         finished.cancel()
         utterance = nil
         var text = settings.clean(raw).trimmingCharacters(in: .whitespacesAndNewlines)
-        let heardNothing = text.isEmpty && typed.isEmpty && keptWords == 0
-        text = DictatedText.dropping(words: keptWords, from: text)
+        if !DictatedText.hasWords(text) { text = "" }
+        let heardNothing = text.isEmpty && typed.isEmpty && kept.isEmpty
+        text = DictatedText.remainder(of: text, after: kept)
         if text.isEmpty { text = typed }
         typed = ""
         phase = .idle

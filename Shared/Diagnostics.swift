@@ -35,7 +35,8 @@ enum Diagnostics {
         guard result == KERN_SUCCESS else { return "memory unknown" }
         let used = Double(info.phys_footprint) / 1_048_576
         let free = Double(os_proc_available_memory()) / 1_048_576
-        return String(format: "%.0f MB used of about %.0f", used, used + free)
+        let peak = Double(info.ledger_phys_footprint_peak) / 1_048_576
+        return String(format: "%.0f MB used of about %.0f, peak %.0f", used, used + free, peak)
     }
 
     #if DEBUG

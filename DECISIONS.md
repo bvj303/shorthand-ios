@@ -78,7 +78,12 @@ close to separate.
 - The app downloads to the App Group from one pinned revision and checks every
   file's SHA-256 (`App/SpeechModels.json`) before the keyboard can see it.
 - FluidAudio logs transcripts by default. `LocalRecognizer` turns its log off.
-- Not yet measured on the Duo: memory, speed and first load.
+- **Seen on the owner's Duo** (iOS 27.4, Debug build): Fluid corrected clips of 2
+  to 6 s in 0.07 to 0.19 s. The keyboard peaked at 73 MB of 177 and stayed near
+  50 MB. The first load took 13 s, and a later one 0.1 s. After a reinstall, one
+  load took 211 s, probably because the phone slept partway. Until it loads,
+  Apple's text stands.
+- Not yet measured on the Duo: Cohere Nano, and dictations over 6 s.
 
 ## Typing live
 

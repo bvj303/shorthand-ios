@@ -5,40 +5,69 @@ enum AppleSpeechError: Error {
     case unavailable, noAudioFormat, badAudio
 }
 
-/// Apple's on-device SpeechTranscriber.
+/// Apple's on-device recognizers. Both run through SpeechAnalyzer.
 @MainActor
 final class AppleSpeechEngine: SpeechEngine {
+    enum Kind { case speech, dictation }
+
+    private let kind: Kind
+
+    init(kind: Kind) { self.kind = kind }
+
     func prepare() async throws {
-        let transcriber = try await Self.makeTranscriber()
-        let status = await AssetInventory.status(forModules: [transcriber])
-        Diagnostics.log("Speech model status: \(status)")
+        let recognizer = try await Recognizer.make(kind)
         // Nil when the model is already installed.
-        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-            Diagnostics.log("Installing speech model")
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [recognizer.module]) {
+            Diagnostics.log("Installing speech model for \(kind)")
             try await request.downloadAndInstall()
         }
-        let analyzer = SpeechAnalyzer(modules: [transcriber], options: Self.options)
-        try await analyzer.prepareToAnalyze(in: Self.format(for: transcriber))
+        let analyzer = SpeechAnalyzer(modules: [recognizer.module], options: Recognizer.options)
+        try await analyzer.prepareToAnalyze(in: recognizer.format())
         await analyzer.cancelAndFinishNow()
     }
 
     func makeUtterance(onPartial: @escaping @MainActor (String) -> Void) -> any SpeechUtterance {
-        AppleSpeechUtterance(onPartial: onPartial)
+        AppleSpeechUtterance(kind: kind, onPartial: onPartial)
     }
+}
 
+/// Hides the two recognizers' separate result types.
+@MainActor
+private struct Recognizer {
     /// Keeps the model loaded between dictations while the process lives.
-    fileprivate static let options = SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .processLifetime)
+    static let options = SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .processLifetime)
 
-    fileprivate static func makeTranscriber() async throws -> SpeechTranscriber {
-        guard SpeechTranscriber.isAvailable,
-              let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US"))
-        else { throw AppleSpeechError.unavailable }
-        return SpeechTranscriber(locale: locale, transcriptionOptions: [],
-                                 reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+    let module: any SpeechModule
+    /// Reports each result's text and whether it's final, until the end.
+    let read: @MainActor (@MainActor (String, Bool) -> Void) async throws -> Void
+
+    static func make(_ kind: AppleSpeechEngine.Kind) async throws -> Recognizer {
+        let english = Locale(identifier: "en-US")
+        switch kind {
+        case .speech:
+            guard SpeechTranscriber.isAvailable,
+                  let locale = await SpeechTranscriber.supportedLocale(equivalentTo: english)
+            else { throw AppleSpeechError.unavailable }
+            let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [],
+                                                reportingOptions: [.volatileResults, .fastResults],
+                                                attributeOptions: [])
+            return Recognizer(module: transcriber) { report in
+                for try await result in transcriber.results { report(String(result.text.characters), result.isFinal) }
+            }
+        case .dictation:
+            guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: english)
+            else { throw AppleSpeechError.unavailable }
+            let transcriber = DictationTranscriber(locale: locale, contentHints: [],
+                                                   transcriptionOptions: [.punctuation],
+                                                   reportingOptions: [.volatileResults], attributeOptions: [])
+            return Recognizer(module: transcriber) { report in
+                for try await result in transcriber.results { report(String(result.text.characters), result.isFinal) }
+            }
+        }
     }
 
-    fileprivate static func format(for transcriber: SpeechTranscriber) async throws -> AVAudioFormat {
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
+    func format() async throws -> AVAudioFormat {
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module])
         else { throw AppleSpeechError.noAudioFormat }
         return format
     }
@@ -59,23 +88,23 @@ private final class AppleSpeechUtterance: SpeechUtterance {
     private var pending: [(samples: [Float], sampleRate: Double)] = []
     private var conversionError: Error?
 
-    init(onPartial: @escaping @MainActor (String) -> Void) {
+    init(kind: AppleSpeechEngine.Kind, onPartial: @escaping @MainActor (String) -> Void) {
         self.onPartial = onPartial
         let (stream, input) = AsyncStream.makeStream(of: AnalyzerInput.self)
         self.input = input
-        setup = Task { [weak self] in try await self?.start(reading: stream) }
+        setup = Task { [weak self] in try await self?.start(kind, reading: stream) }
     }
 
-    private func start(reading stream: AsyncStream<AnalyzerInput>) async throws {
-        let transcriber = try await AppleSpeechEngine.makeTranscriber()
-        let format = try await AppleSpeechEngine.format(for: transcriber)
-        let analyzer = SpeechAnalyzer(modules: [transcriber], options: AppleSpeechEngine.options)
+    private func start(_ kind: AppleSpeechEngine.Kind, reading stream: AsyncStream<AnalyzerInput>) async throws {
+        let recognizer = try await Recognizer.make(kind)
+        let format = try await recognizer.format()
         try Task.checkCancellation()
+        let analyzer = SpeechAnalyzer(modules: [recognizer.module], options: Recognizer.options)
         self.analyzer = analyzer
         results = Task { [weak self] in
-            for try await result in transcriber.results {
+            try await recognizer.read { text, isFinal in
                 guard let self else { return }
-                self.transcript.apply(String(result.text.characters), isFinal: result.isFinal)
+                self.transcript.apply(text, isFinal: isFinal)
                 self.onPartial(self.transcript.text)
             }
         }

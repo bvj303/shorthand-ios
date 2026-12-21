@@ -13,20 +13,8 @@ import WebKit
 /// session number, and messages from an older session are dropped, so a late
 /// reply from a stopped recording can't end or feed a newer one.
 @MainActor
-final class WebMicCapture: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
-    enum Event {
-        case started(sampleRate: Double, getUserMediaMs: Double)
-        case info(String)
-        case healthy
-        case unhealthy
-        case samples([Float])
-        case interrupted(String)
-        case stopped
-        case failed(String)
-        case processTerminated
-    }
-
-    var onEvent: ((Event) -> Void)?
+final class WebMicCapture: NSObject, Microphone, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+    var onEvent: ((MicrophoneEvent) -> Void)?
     private let webView: WKWebView
     private var loaded = false
     private var startWhenLoaded = false
@@ -53,6 +41,8 @@ final class WebMicCapture: NSObject, WKUIDelegate, WKNavigationDelegate, WKScrip
     }
 
     func isHosted(in host: UIView) -> Bool { webView.superview === host }
+
+    func move(to host: UIView) { host.addSubview(webView) }
 
     func start() {
         session += 1

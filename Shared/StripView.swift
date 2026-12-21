@@ -1,7 +1,7 @@
 import UIKit
 
-/// The whole keyboard: a preview line with delete, return and the mic grouped
-/// at one side. Nothing sits in the center, which is the fold on an open
+/// The whole keyboard: a status line with delete, return and the mic grouped
+/// at one side. Dictated words appear in the app, not here. Nothing sits in the center, which is the fold on an open
 /// iPhone Duo in landscape.
 final class StripView: UIView {
     static let height: CGFloat = 50
@@ -10,7 +10,7 @@ final class StripView: UIView {
     let delete = StripView.key("delete.left", label: "Delete")
     let returnKey = StripView.key("return", label: "Return")
     let globe = StripView.key("globe", label: "Next keyboard")
-    let preview = UILabel()
+    let status = UILabel()
 
     var controlsOnLeft = false { didSet { if controlsOnLeft != oldValue { setNeedsLayout() } } }
     var showsGlobe = true { didSet { if showsGlobe != oldValue { setNeedsLayout() } } }
@@ -28,22 +28,14 @@ final class StripView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        preview.font = .systemFont(ofSize: 17)
-        preview.lineBreakMode = .byTruncatingHead
-        [preview, delete, returnKey, globe, mic].forEach(addSubview)
+        status.font = .systemFont(ofSize: 17)
+        status.textColor = .secondaryLabel
+        status.adjustsFontSizeToFitWidth = true
+        status.minimumScaleFactor = 0.75
+        [status, delete, returnKey, globe, mic].forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
-
-    func showHint(_ text: String) {
-        preview.text = text
-        preview.textColor = .secondaryLabel
-    }
-
-    func showWords(_ text: String) {
-        preview.text = text
-        preview.textColor = .label
-    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -64,7 +56,7 @@ final class StripView: UIView {
             end -= Self.keyWidth + Self.gap
         }
         x += Self.gap
-        preview.frame = frame(from: x, width: max(0, end - x - Self.gap))
+        status.frame = frame(from: x, width: max(0, end - x - Self.gap))
     }
 
     private func frame(from start: CGFloat, width: CGFloat) -> CGRect {

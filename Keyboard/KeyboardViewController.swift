@@ -2,13 +2,21 @@ import UIKit
 
 final class KeyboardViewController: UIInputViewController {
     /// One per process, so it survives iOS rebuilding this view controller.
-    private static let session = DictationSession { WebMicCapture(host: $0) }
+    private static let session: DictationSession = {
+        #if DEBUG
+        if ScriptedDictation.isOn { return ScriptedDictation.makeSession() }
+        #endif
+        return DictationSession { WebMicCapture(host: $0) }
+    }()
 
     private let strip = StripView()
     private let settings = Settings()
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
     private var session: DictationSession { Self.session }
     private var startedThisPress = false
+    /// The text before the cursor when this dictation began typing. Nil when
+    /// nothing is being typed.
+    private var typingAfter: String?
     private var deleteTimer: Timer?
     private var loggedLayout = ""
 
@@ -35,7 +43,7 @@ final class KeyboardViewController: UIInputViewController {
                                for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         strip.returnKey.addTarget(self, action: #selector(insertReturn), for: .touchUpInside)
         strip.globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
-        strip.showHint(Self.hint)
+        strip.status.text = Self.hint
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -47,7 +55,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidAppear(animated)
         Diagnostics.log("Keyboard appeared, full access \(hasFullAccess), \(Diagnostics.memory())")
         guard hasFullAccess else {
-            strip.showHint("Turn on Full Access in Settings")
+            strip.status.text = "Turn on Full Access in Settings"
             return
         }
         settings.store.set(true, forKey: Settings.Key.keyboardReady)
@@ -65,7 +73,10 @@ final class KeyboardViewController: UIInputViewController {
         strip.showsGlobe = needsInputModeSwitchKey
         // Without our globe, iOS draws its own, plus a mic. They land on the
         // strip when the phone is closed, and below or beside it when open.
-        strip.avoidsSystemButtons = !needsInputModeSwitchKey && traitCollection.horizontalSizeClass == .compact
+        // Closed, iOS sometimes narrows the keyboard to 346 pt to clear them
+        // itself, and sometimes leaves it at 438 or 466.
+        strip.avoidsSystemButtons = !needsInputModeSwitchKey
+            && traitCollection.horizontalSizeClass == .compact && view.bounds.width > 400
         let layout = "Layout \(Int(view.bounds.width))x\(Int(view.bounds.height)), "
             + "needs globe \(needsInputModeSwitchKey), classes \(traitCollection.horizontalSizeClass.rawValue)"
             + "/\(traitCollection.verticalSizeClass.rawValue)"
@@ -115,21 +126,43 @@ final class KeyboardViewController: UIInputViewController {
 extension KeyboardViewController: DictationDisplay {
     func dictationChanged(to phase: DictationSession.Phase) {
         strip.mic.phase = phase
+        // Either key would edit words that are still changing.
+        strip.delete.isEnabled = phase == .idle
+        strip.returnKey.isEnabled = phase == .idle
+        if phase != .idle { deleteUp() }
         switch phase {
-        case .idle: strip.showHint(Self.hint)
-        case .starting: strip.showHint("Starting…")
+        case .idle: strip.status.text = Self.hint
+        case .starting: strip.status.text = "Starting…"
         case .recording:
             haptic.impactOccurred()
-            strip.showHint("Listening…")
+            strip.status.text = "Listening…"
         case .transcribing: break
         }
     }
 
-    func dictationHeard(_ text: String) { strip.showWords(text) }
     func dictationLevel(_ level: Float) { strip.mic.push(level: level) }
-    func dictationMessage(_ message: String) { strip.showHint(message) }
+    func dictationMessage(_ message: String) { strip.status.text = message }
 
+    // Marked text is how input methods show words that may still change: the app
+    // displays them in place, and each call replaces the last.
+    func dictationHeard(_ text: String) {
+        let before = typingAfter ?? textDocumentProxy.documentContextBeforeInput ?? ""
+        typingAfter = before
+        let spaced = DictatedText.spaced(text, after: before)
+        textDocumentProxy.setMarkedText(spaced, selectedRange: NSRange(location: spaced.utf16.count, length: 0))
+    }
+
+    // Unmarking alone leaves the "still changing" underline on screen, so this
+    // swaps the marked text for ordinary text.
     func dictationFinished(_ text: String) {
-        textDocumentProxy.insertText(DictatedText.spaced(text, after: textDocumentProxy.documentContextBeforeInput))
+        let before = typingAfter ?? textDocumentProxy.documentContextBeforeInput
+        if typingAfter != nil { textDocumentProxy.setMarkedText("", selectedRange: NSRange()) }
+        dictationKeepTyped()
+        textDocumentProxy.insertText(DictatedText.spaced(text, after: before))
+    }
+
+    func dictationKeepTyped() {
+        textDocumentProxy.unmarkText()
+        typingAfter = nil
     }
 }

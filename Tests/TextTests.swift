@@ -49,3 +49,13 @@ struct SpacingTests {
         #expect(DictatedText.spaced(text, after: before) == expected)
     }
 }
+
+struct WordDroppingTests {
+    @Test(arguments: [
+        ("one two three", 0, "one two three"), ("one two three", 2, "three"),
+        ("One, two.\nThree", 2, "Three"), ("one", 1, ""), ("one", 5, ""), ("", 1, ""),
+    ])
+    func dropsLeadingWords(text: String, count: Int, expected: String) {
+        #expect(DictatedText.dropping(words: count, from: text) == expected)
+    }
+}

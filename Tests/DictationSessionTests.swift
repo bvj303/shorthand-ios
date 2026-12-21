@@ -12,7 +12,8 @@ private final class FakeMicrophone: Microphone {
     func isHosted(in host: UIView) -> Bool { self.host === host }
     func move(to host: UIView) { self.host = host }
     func start() { starts += 1 }
-    func stop() { stops += 1 }
+    var onStop: (() -> Void)?
+    func stop() { stops += 1; onStop?() }
     func tearDown() { isTornDown = true; onEvent = nil }
 
     func open() {
@@ -30,6 +31,7 @@ private final class FakeUtterance: SpeechUtterance {
     var sampleCount = 0, isCancelled = false
     let onPartial: @MainActor (String) -> Void
     init(onPartial: @escaping @MainActor (String) -> Void) { self.onPartial = onPartial }
+    func hear(_ text: String) { self.text = text; onPartial(text) }
     func append(_ samples: [Float], sampleRate: Double) { sampleCount += samples.count }
     func cancel() { isCancelled = true }
     func finish() async throws -> String {
@@ -50,6 +52,8 @@ private final class FakeEngine: SpeechEngine {
 
 @MainActor
 private final class FakeDisplay: DictationDisplay {
+    var keeps = 0
+    func dictationKeepTyped() { keeps += 1 }
     var phases: [DictationSession.Phase] = [], heard: [String] = [], finished: [String] = [], messages: [String] = []
     func dictationChanged(to phase: DictationSession.Phase) { phases.append(phase) }
     func dictationHeard(_ text: String) { heard.append(text) }
@@ -87,11 +91,11 @@ struct DictationSessionTests {
         #expect(condition(), "timed out waiting")
     }
 
-    @Test func insertsCleanedTextOnlyAfterStop() async {
+    @Test func typesCleanedTextLiveAndSettlesItOnStop() async {
         let session = makeSession()
         session.start()
         mic.open()
-        engine.utterances[0].onPartial("Um, hel")
+        engine.utterances[0].hear("Um, hel")
         #expect(session.phase == .recording)
         #expect(display.heard == ["Hel"])
         #expect(display.finished.isEmpty)
@@ -222,5 +226,95 @@ struct DictationSessionTests {
         let newDisplay = FakeDisplay()
         session.attach(newDisplay, host: host)
         #expect(newDisplay.finished == ["Hello."])
+    }
+
+    @Test func foldingMidDictationNeverTypesWordsTwice() async {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        engine.utterances[0].hear("One two")
+        let newDisplay = FakeDisplay()
+        session.attach(newDisplay, host: UIView())
+        #expect(display.keeps == 1)
+        #expect(newDisplay.keeps == 1)
+        engine.utterances[0].hear("One, two three")
+        #expect(newDisplay.heard == ["three"])
+        engine.utterances[0].result = .success("One, two, three four.")
+        session.stop()
+        mic.onEvent?(.stopped)
+        await wait { !newDisplay.finished.isEmpty }
+        #expect(newDisplay.finished == ["three four."])
+        #expect(display.finished.isEmpty)
+    }
+
+    @Test func wordsHeardWhileHiddenAreTypedWhenTheKeyboardReturns() {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        engine.utterances[0].hear("One")
+        session.detach(display)
+        engine.utterances[0].hear("One two")
+        #expect(display.heard == ["One"])
+        let newDisplay = FakeDisplay()
+        session.attach(newDisplay, host: host)
+        #expect(newDisplay.heard == ["two"])
+    }
+
+    @Test func reappearingInTheSameViewKeepsTyping() {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        engine.utterances[0].hear("One")
+        session.attach(display, host: host)
+        engine.utterances[0].hear("One two")
+        #expect(display.keeps == 0)
+        #expect(display.heard.last == "One two")
+    }
+
+    @Test func aMicErrorKeepsTheWordsAlreadyTyped() {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        engine.utterances[0].hear("Half a")
+        mic.onEvent?(.failed("gone"))
+        #expect(display.keeps == 1)
+        #expect(session.phase == .idle)
+    }
+
+    @Test func anEmptyFinalResultKeepsTheWordsAlreadyTyped() async {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        engine.utterances[0].hear("Half a")
+        engine.utterances[0].result = .success("")
+        session.stop()
+        mic.onEvent?(.stopped)
+        await wait { session.phase == .idle }
+        #expect(display.finished == ["Half a"])
+        #expect(display.messages.isEmpty)
+    }
+
+    @Test func aMicThatStopsInstantlyStillFinishes() async {
+        let session = makeSession()
+        session.start()
+        mic.open()
+        mic.onStop = { [mic] in mic.onEvent?(.stopped) }
+        session.stop()
+        await wait { session.phase == .idle }
+        #expect(display.finished == ["Hello."])
+    }
+
+    @Test func theNextDictationStartsFresh() async {
+        let session = makeSession()
+        for _ in 0..<2 {
+            session.start()
+            mic.open()
+            engine.utterances.last!.hear("Hello")
+            session.stop()
+            mic.onEvent?(.stopped)
+            await wait { session.phase == .idle }
+        }
+        #expect(display.heard == ["Hello", "Hello"])
+        #expect(display.finished == ["Hello.", "Hello."])
     }
 }

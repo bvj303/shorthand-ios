@@ -17,7 +17,7 @@ struct StripTests {
             strip.layoutIfNeeded()
 
             let controls = [strip.mic, strip.returnKey, strip.delete] as [UIView]
-            let shown = controls + [strip.preview] + (showsGlobe ? [strip.globe] : [])
+            let shown = controls + [strip.status] + (showsGlobe ? [strip.globe] : [])
             for (index, view) in shown.enumerated() {
                 #expect(strip.bounds.contains(view.frame))
                 for other in shown[(index + 1)...] { #expect(!view.frame.intersects(other.frame)) }
@@ -26,7 +26,7 @@ struct StripTests {
                 #expect(onLeft ? control.frame.maxX < width / 2 : control.frame.minX > width / 2)
                 #expect(control.frame.width >= 44 && control.frame.height >= 44)
             }
-            #expect(strip.preview.frame.width > 150)
+            #expect(strip.status.frame.width > 150)
             if avoids {
                 // Where iOS draws its own globe and mic.
                 #expect(shown.allSatisfy { $0.frame.minX >= 50 && $0.frame.maxX <= width - 50 })

@@ -4,9 +4,13 @@ import UIKit
 @MainActor
 protocol DictationDisplay: AnyObject {
     func dictationChanged(to phase: DictationSession.Phase)
+    /// The dictation so far. Replaces the text from the previous call.
     func dictationHeard(_ text: String)
     func dictationLevel(_ level: Float)
+    /// The settled text. Replaces the text from the last `dictationHeard`.
     func dictationFinished(_ text: String)
+    /// Leave the typed text as it is; nothing more will replace it.
+    func dictationKeepTyped()
     func dictationMessage(_ message: String)
 }
 
@@ -47,6 +51,10 @@ final class DictationSession {
     private var hiddenTimer: Task<Void, Never>?
     /// Finished while no keyboard was showing, for example mid-fold.
     private var undelivered: String?
+    /// What the current display has typed for this dictation.
+    private var typed = ""
+    /// Words of this dictation that an earlier display typed and kept.
+    private var keptWords = 0
     private var attempt = 1
     private var stopping = false
     private var tappedAt = Date()
@@ -70,6 +78,12 @@ final class DictationSession {
     /// Call when a keyboard appears. Gets WebKit and the speech model ready, so
     /// the first tap waits for neither.
     func attach(_ display: any DictationDisplay, host: UIView) {
+        if self.display !== display {
+            keepTyped()
+            // The app can still hold the old view's words as unsettled, where
+            // the new view's first words would replace them.
+            if keptWords > 0 { display.dictationKeepTyped() }
+        }
         self.display = display
         self.host = host
         hiddenTimer?.cancel()
@@ -85,12 +99,14 @@ final class DictationSession {
             Diagnostics.log("Keyboard view replaced during \(phase); moving the recorder")
             microphone.move(to: host)
         }
+        if phase != .idle, typed.isEmpty, let utterance { type(utterance.text) }
     }
 
     /// Call when a keyboard goes away. The microphone never stays on for long
     /// with nothing on screen.
     func detach(_ display: any DictationDisplay) {
         guard self.display === display else { return }
+        keepTyped()
         self.display = nil
         guard phase != .idle else { return }
         hiddenTimer?.cancel()
@@ -149,6 +165,8 @@ final class DictationSession {
         sampleCount = 0
         heardWords = false
         undelivered = nil
+        typed = ""
+        keptWords = 0
         phase = .starting
         utterance = engine.makeUtterance { [weak self] in self?.heard($0) }
         microphone?.start()
@@ -160,8 +178,8 @@ final class DictationSession {
         stopping = true
         stoppedAt = Date()
         watchdog?.cancel()
-        microphone?.stop()
         guard phase == .recording else {
+            microphone?.stop()
             abandon("Stopped before the mic opened")
             return
         }
@@ -170,12 +188,14 @@ final class DictationSession {
             Diagnostics.log("No stop confirmation from the page")
             session.transcribe()
         }
+        microphone?.stop()
     }
 
     private func abandon(_ reason: String, message: String? = nil) {
         watchdog?.cancel()
         utterance?.cancel()
         utterance = nil
+        keepTyped()
         phase = .idle
         Diagnostics.log("\(reason), \(Diagnostics.memory())")
         if let message { display?.dictationMessage(message) }
@@ -263,7 +283,23 @@ final class DictationSession {
             heardWords = true
             Diagnostics.log("First words \(Self.ms(since: tappedAt)) ms after tap")
         }
-        display?.dictationHeard(settings.clean(text))
+        type(text)
+    }
+
+    private func type(_ raw: String) {
+        let text = DictatedText.dropping(words: keptWords, from: settings.clean(raw))
+        guard let display, text != typed else { return }
+        typed = text
+        display.dictationHeard(text)
+    }
+
+    /// Hands the typed text over to the app for good, so that whatever types
+    /// next carries on after it.
+    private func keepTyped() {
+        guard !typed.isEmpty else { return }
+        keptWords += DictatedText.wordCount(typed)
+        typed = ""
+        display?.dictationKeepTyped()
     }
 
     private func transcribe() {
@@ -292,17 +328,19 @@ final class DictationSession {
         watchdog?.cancel()
         finished.cancel()
         utterance = nil
-        let text = settings.clean(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = settings.clean(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        let heardNothing = text.isEmpty && typed.isEmpty && keptWords == 0
+        text = DictatedText.dropping(words: keptWords, from: text)
+        if text.isEmpty { text = typed }
+        typed = ""
         phase = .idle
         Diagnostics.log(String(format: "Finished: %.1f s audio, %d characters, %d ms after stop, %@",
                                Double(sampleCount) / sampleRate, text.count, Self.ms(since: stoppedAt),
                                Diagnostics.memory()))
-        if text.isEmpty {
+        if heardNothing {
             display?.dictationMessage("No speech heard")
-        } else if let display {
-            display.dictationFinished(text)
-        } else {
-            undelivered = text
+        } else if !text.isEmpty {
+            if let display { display.dictationFinished(text) } else { undelivered = text }
         }
     }
 

@@ -62,6 +62,16 @@ enum DictatedText {
         while let last = text.last, matches(last) { text.removeLast() }
     }
 
+    static func wordCount(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
+
+    /// Counts words instead of comparing them, because a recognizer can still
+    /// change the punctuation and capitals of words it already reported.
+    static func dropping(words count: Int, from text: String) -> String {
+        guard count > 0 else { return text }
+        let words = text.split(maxSplits: count, whereSeparator: \.isWhitespace)
+        return words.count > count ? String(words[count].drop(while: \.isWhitespace)) : ""
+    }
+
     /// Adds a leading space when the text would otherwise run into the word
     /// before the cursor.
     static func spaced(_ text: String, after before: String?) -> String {

@@ -6,7 +6,7 @@ Agreed with the owner on 2026-12-21. In-keyboard recording worked on the owner's
 
 | Topic | Decision |
 |---|---|
-| Name | "Shorthand" on the phone, "Shorthand: Voice Keyboard" on the App Store (availability unconfirmed) |
+| Name | "Shorthand" on the phone, "Shorthand: Voice Keyboard" on the App Store (reserved) |
 | IDs | App `com.bvj303.shorthand`, keyboard `com.bvj303.shorthand.keyboard`, App Group `group.com.bvj303.shorthand`, team `89R449GG5Z` |
 | Audience | The owner, through internal TestFlight. App Store eventually |
 | Platform | iOS 27+, iPhone only, optimized for iPhone Duo |
@@ -95,4 +95,4 @@ other apps besides Settings. Recording here needs Full Access, so this is unsolv
 - The app and keyboard must have the same build number.
 - The App Store Connect key from that repo works here. It stays outside the
   repo, and the gitignored `.env` points to it.
-- The owner creates the App Store Connect app entry once, after the bundle ID is registered.
+- The App Store Connect app entry exists. Build 1 (0.1) was uploaded on 2026-12-21.

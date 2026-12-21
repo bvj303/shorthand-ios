@@ -1,6 +1,6 @@
 # Decisions
 
-Agreed with the owner on 2026-12-21. The recording proof is written but hasn't run on a phone yet.
+Agreed with the owner on 2026-12-21. In-keyboard recording worked on the owner's Duo that day.
 
 ## Product
 
@@ -11,7 +11,7 @@ Agreed with the owner on 2026-12-21. The recording proof is written but hasn't r
 | Audience | The owner, through internal TestFlight. App Store eventually |
 | Platform | iOS 27+, iPhone only, optimized for iPhone Duo |
 | Recording | Inside the keyboard. Build the jump-to-app method only if this proves unreliable |
-| Engine | Apple's first, behind a switchable interface. Parakeet is the likely second |
+| Engine | Apple's first, behind a switchable interface. The first build offers SpeechTranscriber and DictationTranscriber. Parakeet is the likely next |
 | Strip | About 50 pt tall: live preview, delete, return, large mic with a level display. No letters or punctuation keys |
 | Layout | Mic, delete and return grouped on the right, with a setting to flip them left. Preview fills the rest. Never put a control in the center: that is the fold on an open Duo in landscape |
 | Interaction | Tap to start, tap to stop. Latest words preview on one line; text goes into the app on stop |
@@ -38,11 +38,16 @@ back to Swift.
   fresh web view, rebuild when the view controller changes, stale-session
   messages, all-zero audio after Bluetooth changes.
 - Reported latency is about 0.4 to 0.7 s from tap to mic. Start on touch-down.
+- **Seen on the owner's Duo** (iOS 27.4, closed): two dictations, both recorded
+  on the first attempt. First audio came 1.0 s after the first tap and 0.4 s
+  after the second. Two tries prove the method, not its reliability.
 - Apple doesn't document this and could close it.
 
 ## Speech
 
 - Extension memory limit: about 177 MB, reported on an iPhone 16.
+- **Seen on the owner's Duo**: the limit is 177 MB, and the keyboard used 14 MB
+  with the page and `SpeechTranscriber` loaded. Final text came about 0.05 s after stop.
 - Reported in an extension: `SpeechTranscriber` peaked under 20 MB and returned
   final text about 0.15 s after stop (zh-CN test, [InkFlow #355](https://github.com/nervouna/InkFlow/issues/355)).
 - `SpeechAnalyzer` does not convert audio: resample to `bestAvailableAudioFormat`.
@@ -61,19 +66,19 @@ Developer reports, none from a real Duo:
 - Accounts conflict on whether the system globe and mic buttons crowd
   third-party keyboards, and on whether `needsInputModeSwitchKey` is reliable.
 
-Seen in the iPhone Duo simulator, closed, iOS 27.1, built with the 27.0 SDK.
-Not yet checked on the phone or open:
+On the owner's Duo, closed: 466 pt wide, compact × regular, as reported.
+`needsInputModeSwitchKey` is true, so the strip shows its own globe.
 
-- iOS draws its own globe and mic over the keyboard's bottom left and right
-  corners, on top of our controls. The safe area doesn't include them.
-- `needsInputModeSwitchKey` is false there, which matches the system globe.
-- The keyboard can use about 110 pt and still clear them, but a 50 pt strip with
-  controls on the right has to avoid the system mic.
-- The app is letterboxed, with a black band on the right, while Settings fills
-  the screen. The older SDK is the likely cause.
-- `SpeechTranscriber` is unavailable in the simulator, so speech needs the phone.
-- With Full Access, the hidden recording page loads in the keyboard at 25 MB.
-  Recording wasn't tried there.
+In the iPhone Duo simulator on iOS 27.1, `needsInputModeSwitchKey` is false and
+iOS draws its own globe and mic:
+
+- Closed, they land on the ends of a 50 pt strip, and the safe area doesn't
+  report them. The strip moves in 54 pt at each end.
+- Open, they sit below the strip in portrait and beside it in landscape, where
+  iOS insets the keyboard to 801 pt. No extra room is needed.
+- `SpeechTranscriber` is unavailable there, so test speech on a phone.
+
+Build with the 27.1 SDK or later. With 27.0 the app is letterboxed when closed.
 
 ## Before the App Store
 

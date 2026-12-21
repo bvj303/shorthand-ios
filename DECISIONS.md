@@ -11,13 +11,13 @@ Agreed with the owner on 2026-12-21. In-keyboard recording worked on the owner's
 | Audience | The owner, through internal TestFlight. App Store eventually |
 | Platform | iOS 27+, iPhone only, optimized for iPhone Duo |
 | Recording | Inside the keyboard. Build the jump-to-app method only if this proves unreliable |
-| Engine | Apple's first, behind a switchable interface. The first build offers SpeechTranscriber and DictationTranscriber. Parakeet is the likely next |
+| Engine | Switchable: Apple Speech (default), Apple Dictation, Fluid Speech Mini, Cohere Nano. Apple types live. Fluid or Cohere then corrects the text on stop. Agreed on 2026-12-21, in place of Parakeet |
 | Strip | About 50 pt tall: status line, delete, return, large mic with a level display. No letters or punctuation keys |
 | Layout | Mic, delete and return grouped on the right, with a setting to flip them left. The status line fills the rest. Never put a control in the center: that is the fold on an open Duo in landscape |
 | Interaction | Tap to start, tap to stop. Words appear in the app's text box as they're heard, and settle on stop. Changed on 2026-12-21 from inserting on stop, after the owner used build 1 |
 | Cleanup | Punctuation, capitals, drop "um" and "uh". Never reword. Can be turned off |
 | Custom words | Second build, edited in the app |
-| Limits | Stop after 3 minutes. Never save audio. Nothing leaves the phone |
+| Limits | Stop after 3 minutes. Never save audio. No audio or text leaves the phone. The app downloads models only when asked, and the keyboard never uses the network |
 | Main app | Setup, settings and a test box only |
 | Releases | TestFlight uploads only when something is worth testing, with short notes on what to try. Tests run on every change |
 
@@ -57,6 +57,28 @@ back to Swift.
 - One developer's 11-clip test: Parakeet TDT v2 2.6% word errors, Apple
   `SpeechTranscriber` 6.0%, mostly on technical terms. Parakeet is about 550 MB
   with its word spotter.
+
+## Downloaded models
+
+Compared on the owner's Mac on 2026-12-21, on 718 clips. Word errors in percent:
+
+| Engine | Read audiobooks | With a second voice | Everyday sentences | Technical sentences |
+|---|---|---|---|---|
+| Apple Speech | 5.1 | 18.9 | 1.0 | 10.4 |
+| Apple Dictation | 14.6 | 41.8 | 0.3 | 12.4 |
+| Fluid Speech Mini | 4.0 | 5.7 | 0.3 | 4.8 |
+| Cohere Nano | 3.5 | 7.1 | 0.0 | 3.5 |
+| Kirinki-110M (dropped) | 5.6 | 18.0 | 0.5 | 7.3 |
+
+The last two columns are computer voices, not people. Fluid and Cohere were too
+close to separate.
+
+- Neither model works live, so they run once over the whole dictation on stop.
+  If the model isn't loaded or fails, Apple's text stands.
+- The app downloads to the App Group from one pinned revision and checks every
+  file's SHA-256 (`App/SpeechModels.json`) before the keyboard can see it.
+- FluidAudio logs transcripts by default. `LocalRecognizer` turns its log off.
+- Not yet measured on the Duo: memory, speed and first load.
 
 ## Typing live
 

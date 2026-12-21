@@ -38,9 +38,10 @@ back to Swift.
   fresh web view, rebuild when the view controller changes, stale-session
   messages, all-zero audio after Bluetooth changes.
 - Reported latency is about 0.4 to 0.7 s from tap to mic. Start on touch-down.
-- **Seen on the owner's Duo** (iOS 27.4, closed): two dictations, both recorded
-  on the first attempt. First audio came 1.0 s after the first tap and 0.4 s
-  after the second. Two tries prove the method, not its reliability.
+- **Seen on the owner's Duo** (iOS 27.4): the first four dictations all recorded
+  on the first attempt. First audio came 0.8 to 1.0 s after the first tap in a
+  session and 0.2 to 0.4 s after later ones. That proves the method. It is too
+  few to call it reliable.
 - Apple doesn't document this and could close it.
 
 ## Speech
@@ -66,8 +67,9 @@ Developer reports, none from a real Duo:
 - Accounts conflict on whether the system globe and mic buttons crowd
   third-party keyboards, and on whether `needsInputModeSwitchKey` is reliable.
 
-On the owner's Duo, closed: 466 pt wide, compact × regular, as reported.
-`needsInputModeSwitchKey` is true, so the strip shows its own globe.
+On the owner's Duo, closed: 466 pt wide, compact × regular, as reported. Open in
+landscape: 801 pt wide, regular × regular. `needsInputModeSwitchKey` is true in
+both, so the strip shows its own globe. Open, iOS draws no globe or mic over it.
 
 In the iPhone Duo simulator on iOS 27.1, `needsInputModeSwitchKey` is false and
 iOS draws its own globe and mic:
@@ -91,4 +93,6 @@ other apps besides Settings. Recording here needs Full Access, so this is unsolv
   XcodeGen with an uncommitted `.xcodeproj`, `scripts/deploy-testflight.sh`, and
   its App Store Connect API key variables (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`).
 - The app and keyboard must have the same build number.
+- The App Store Connect key from that repo works here. It stays outside the
+  repo, and the gitignored `.env` points to it.
 - The owner creates the App Store Connect app entry once, after the bundle ID is registered.

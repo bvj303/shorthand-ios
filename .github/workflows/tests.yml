@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "27.1"
+      - run: brew install xcodegen
+      - name: Install the iOS simulator runtime
+        run: xcodebuild -downloadPlatform iOS
+      - name: Create an iPhone Duo simulator
+        id: sim
+        run: |
+          runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS") | select(any(.supportedDeviceTypes[]; .name == "iPhone Duo"))] | last | .identifier')
+          type=$(xcrun simctl list devicetypes -j | jq -r '.devicetypes[] | select(.name == "iPhone Duo") | .identifier')
+          echo "udid=$(xcrun simctl create ci-duo "$type" "$runtime")" >> "$GITHUB_OUTPUT"
+      - run: scripts/test.sh "${{ steps.sim.outputs.udid }}"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-log
+          path: build/test.log

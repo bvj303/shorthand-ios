@@ -12,9 +12,9 @@ Agreed with the owner on 2026-12-21. In-keyboard recording worked on the owner's
 | Platform | iOS 27+, iPhone only, optimized for iPhone Duo |
 | Recording | Inside the keyboard. Build the jump-to-app method only if this proves unreliable |
 | Engine | Apple's first, behind a switchable interface. The first build offers SpeechTranscriber and DictationTranscriber. Parakeet is the likely next |
-| Strip | About 50 pt tall: live preview, delete, return, large mic with a level display. No letters or punctuation keys |
-| Layout | Mic, delete and return grouped on the right, with a setting to flip them left. Preview fills the rest. Never put a control in the center: that is the fold on an open Duo in landscape |
-| Interaction | Tap to start, tap to stop. Latest words preview on one line; text goes into the app on stop |
+| Strip | About 50 pt tall: status line, delete, return, large mic with a level display. No letters or punctuation keys |
+| Layout | Mic, delete and return grouped on the right, with a setting to flip them left. The status line fills the rest. Never put a control in the center: that is the fold on an open Duo in landscape |
+| Interaction | Tap to start, tap to stop. Words appear in the app's text box as they're heard, and settle on stop. Changed on 2026-12-21 from inserting on stop, after the owner used build 1 |
 | Cleanup | Punctuation, capitals, drop "um" and "uh". Never reword. Can be turned off |
 | Custom words | Second build, edited in the app |
 | Limits | Stop after 3 minutes. Never save audio. Nothing leaves the phone |
@@ -58,6 +58,20 @@ back to Swift.
   `SpeechTranscriber` 6.0%, mostly on technical terms. Parakeet is about 550 MB
   with its word spotter.
 
+## Typing live
+
+Words go in as marked text, which apps display in place and each update replaces.
+Seen in the simulator with a scripted dictation (`scriptedDictation` default):
+
+- `unmarkText` alone leaves the underline on screen. Clear the marked text, then
+  insert the settled text.
+- Folding replaces the keyboard's view, and the app keeps the old view's marked
+  text. The new view must unmark it before typing, or it gets replaced.
+- Words typed before a fold can't be corrected after it.
+- Tapping elsewhere in the text box while dictating lost and repeated nothing.
+
+Not yet tried in other apps or web pages, which can handle marked text differently.
+
 ## iPhone Duo
 
 Developer reports, none from a real Duo:
@@ -75,7 +89,8 @@ In the iPhone Duo simulator on iOS 27.1, `needsInputModeSwitchKey` is false and
 iOS draws its own globe and mic:
 
 - Closed, they land on the ends of a 50 pt strip, and the safe area doesn't
-  report them. The strip moves in 54 pt at each end.
+  report them. iOS sometimes narrows the keyboard to 346 pt to clear them. When it
+  doesn't, the strip moves in 54 pt at each end.
 - Open, they sit below the strip in portrait and beside it in landscape, where
   iOS insets the keyboard to 801 pt. No extra room is needed.
 - `SpeechTranscriber` is unavailable there, so test speech on a phone.
@@ -95,4 +110,4 @@ other apps besides Settings. Recording here needs Full Access, so this is unsolv
 - The app and keyboard must have the same build number.
 - The App Store Connect key from that repo works here. It stays outside the
   repo, and the gitignored `.env` points to it.
-- The App Store Connect app entry exists. Build 1 (0.1) was uploaded on 2026-12-21.
+- The App Store Connect app entry exists. Builds 1 and 2 (0.1) were uploaded on 2026-12-21.

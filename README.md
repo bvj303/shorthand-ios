@@ -19,3 +19,8 @@ doesn't run in the simulator, so test dictation on an iPhone.
 
 `scripts/pull-diagnostics.sh <device>` prints a Debug build's timings and errors
 from a connected iPhone. They never include dictated text.
+
+## Release
+
+`scripts/deploy-testflight.sh` archives and uploads to TestFlight. The top of the
+script lists the App Store Connect settings it needs.

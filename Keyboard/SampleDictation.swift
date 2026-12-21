@@ -9,6 +9,7 @@ import UIKit
 @MainActor
 enum SampleDictation {
     private static var next = 0
+    private static var hasStarted = false
     private static let files: [URL] = {
         guard Settings.store.bool(forKey: "playSamples") else { return [] }
         Settings.store.removeObject(forKey: "playSamples")
@@ -25,7 +26,9 @@ enum SampleDictation {
     }
 
     static func run(_ session: DictationSession) {
-        guard isOn, next == 0 else { return }
+        // The keyboard can appear again while the model loads.
+        guard isOn, !hasStarted else { return }
+        hasStarted = true
         Task {
             await session.waitUntilPrepared()
             while next < files.count {
@@ -50,7 +53,7 @@ enum SampleDictation {
         func tearDown() { task?.cancel(); onEvent = nil }
 
         func start() {
-            guard let file = try? AVAudioFile(forReading: files[next]) else { onEvent?(.failed("unreadable")); return }
+            guard next < files.count, let file = try? AVAudioFile(forReading: files[next]) else { onEvent?(.failed("unreadable")); return }
             let rate = file.processingFormat.sampleRate
             onEvent?(.started(sampleRate: rate, getUserMediaMs: 0))
             task = Task { [weak self] in

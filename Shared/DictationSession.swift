@@ -143,6 +143,14 @@ final class DictationSession {
 
     #if DEBUG
     func waitUntilPrepared() async { await preparation?.value }
+
+    /// Asks `makeMicrophone` for a new one, now or when a keyboard next appears.
+    func replaceMicrophone() {
+        guard phase == .idle else { return }
+        microphone?.tearDown()
+        microphone = nil
+        if display != nil, let host { readyMicrophone(in: host) }
+    }
     #endif
 
     private func readyMicrophone(in host: UIView) {

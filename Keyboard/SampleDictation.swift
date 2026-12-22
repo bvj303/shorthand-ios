@@ -22,7 +22,9 @@ enum SampleDictation {
     static var isOn: Bool { !files.isEmpty }
 
     static func makeSession() -> DictationSession {
-        DictationSession(makeEngine: { $0.makeKeyboardEngine() }) { Mic(host: $0) }
+        DictationSession(makeEngine: { $0.makeKeyboardEngine() }) {
+            next < files.count ? Mic(host: $0) as any Microphone : WebMicCapture(host: $0)
+        }
     }
 
     static func run(_ session: DictationSession) {
@@ -37,6 +39,8 @@ enum SampleDictation {
                 repeat { try? await Task.sleep(for: .milliseconds(200)) } while session.phase != .idle
                 next += 1
             }
+            // iOS keeps this process for other apps, so it needs the real mic back.
+            session.replaceMicrophone()
             Diagnostics.log("Samples done, \(Diagnostics.memory())")
         }
     }
@@ -53,7 +57,7 @@ enum SampleDictation {
         func tearDown() { task?.cancel(); onEvent = nil }
 
         func start() {
-            guard next < files.count, let file = try? AVAudioFile(forReading: files[next]) else { onEvent?(.failed("unreadable")); return }
+            guard next < files.count, let file = try? AVAudioFile(forReading: files[next]) else { onEvent?(.failed("sample unreadable")); return }
             let rate = file.processingFormat.sampleRate
             onEvent?(.started(sampleRate: rate, getUserMediaMs: 0))
             task = Task { [weak self] in

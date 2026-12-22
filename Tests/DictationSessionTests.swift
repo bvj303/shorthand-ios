@@ -119,6 +119,24 @@ struct DictationSessionTests {
         #expect(display.finished == ["Um, hello."])
     }
 
+    @Test func replacingTheMicrophoneUsesAFreshOneNextTime() {
+        let session = makeSession()
+        session.replaceMicrophone()
+        #expect(microphones.all.count == 2 && microphones.all[0].isTornDown)
+        session.start()
+        #expect(microphones.all.map(\.starts) == [0, 1])
+    }
+
+    @Test func replacingTheMicrophoneWhileHiddenWaitsForTheNextKeyboard() {
+        let session = makeSession()
+        session.detach(display)
+        session.replaceMicrophone()
+        session.attach(display, host: host)
+        session.start()
+        #expect(microphones.all[0].isTornDown)
+        #expect(microphones.all.map(\.starts) == [0, 1])
+    }
+
     @Test func silentMicIsRetriedOnceThenReported() async {
         let session = makeSession { $0.mic = .milliseconds(20) }
         session.start()

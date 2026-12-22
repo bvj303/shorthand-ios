@@ -78,12 +78,24 @@ close to separate.
 - The app downloads to the App Group from one pinned revision and checks every
   file's SHA-256 (`App/SpeechModels.json`) before the keyboard can see it.
 - FluidAudio logs transcripts by default. `LocalRecognizer` turns its log off.
-- **Seen on the owner's Duo** (iOS 27.4, Debug build): Fluid corrected clips of 2
-  to 6 s in 0.07 to 0.19 s. The keyboard peaked at 73 MB of 177 and stayed near
-  50 MB. The first load took 13 s, and a later one 0.1 s. After a reinstall, one
-  load took 211 s, probably because the phone slept partway. Until it loads,
-  Apple's text stands.
-- Not yet measured on the Duo: Cohere Nano, and dictations over 6 s.
+- **Seen on the owner's Duo** (iOS 27.4, Debug build, 2026-12-21), playing recordings
+  through the keyboard:
+
+  | | Fluid | Cohere |
+  |---|---|---|
+  | Correct 10 s | 0.1 s | 0.3 s |
+  | Correct 35 s | 0.2 s | 0.7 s |
+  | Correct 3 min | 0.6 s | 2.9 s |
+  | Peak memory, 3 min, of 177 MB | 112 MB | 67 MB |
+  | First load | 9 to 13 s, peak 73 MB | 14 s, peak 119 MB |
+  | Later loads | 0.1 s | 0.1 s |
+
+  After a reinstall, one Fluid load took 211 s, probably because the phone slept
+  partway. Until a model loads, Apple's text stands.
+- The Duo's screen dimmed during 3-minute clips with nobody touching it, and two
+  earlier long clips were dropped after the keyboard left the screen. Auto-Lock is
+  a possible cause, not a proven one.
+- Not yet measured on the Duo: accuracy on the owner's own voice.
 
 ## Typing live
 

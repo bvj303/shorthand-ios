@@ -20,6 +20,14 @@ doesn't run in the simulator, so test dictation on an iPhone.
 `scripts/pull-diagnostics.sh <device>` prints a Debug build's timings and errors
 from a connected iPhone. They never include dictated text.
 
+Fluid Speech Mini and Cohere Nano aren't bundled. The app downloads them when
+asked, from the pinned files in `App/SpeechModels.json`.
+
+To time an engine on a phone, put `sample-*.wav` files in the App Group's
+`Library/Caches`, launch a Debug build with
+`-useEngine cohere -focusTestBox -playSamples`, and leave the phone alone. The
+keyboard types the samples once.
+
 ## Release
 
 `scripts/deploy-testflight.sh` archives and uploads to TestFlight. The top of the

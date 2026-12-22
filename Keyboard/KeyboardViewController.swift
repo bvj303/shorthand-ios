@@ -21,8 +21,6 @@ final class KeyboardViewController: UIInputViewController {
     private var deleteTimer: Timer?
     private var loggedLayout = ""
 
-    private static let hint = "Tap the mic and talk"
-
     override func viewDidLoad() {
         super.viewDidLoad()
         strip.translatesAutoresizingMaskIntoConstraints = false
@@ -44,7 +42,6 @@ final class KeyboardViewController: UIInputViewController {
                                for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         strip.returnKey.addTarget(self, action: #selector(insertReturn), for: .touchUpInside)
         strip.globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
-        strip.status.text = Self.hint
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -134,14 +131,9 @@ extension KeyboardViewController: DictationDisplay {
         strip.delete.isEnabled = phase == .idle
         strip.returnKey.isEnabled = phase == .idle
         if phase != .idle { deleteUp() }
-        switch phase {
-        case .idle: strip.status.text = Self.hint
-        case .starting: strip.status.text = "Starting…"
-        case .recording:
-            haptic.impactOccurred()
-            strip.status.text = "Listening…"
-        case .transcribing: break
-        }
+        // The mic shows the phase. Words are only for what it can't show.
+        strip.status.text = nil
+        if phase == .recording { haptic.impactOccurred() }
     }
 
     func dictationLevel(_ level: Float) { strip.mic.push(level: level) }

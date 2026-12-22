@@ -12,8 +12,8 @@ Agreed with the owner on 2026-12-21. In-keyboard recording worked on the owner's
 | Platform | iOS 27+, iPhone only, optimized for iPhone Duo |
 | Recording | Inside the keyboard. Build the jump-to-app method only if this proves unreliable |
 | Engine | Switchable: Apple Speech (default), Apple Dictation, Fluid Speech Mini, Cohere Nano. Apple types live. Fluid or Cohere then corrects the text on stop. Agreed on 2026-12-21, in place of Parakeet |
-| Strip | About 50 pt tall: status line, delete, return, large mic with a level display. No letters or punctuation keys |
-| Layout | Mic, delete and return grouped on the right, with a setting to flip them left. The status line fills the rest. Never put a control in the center: that is the fold on an open Duo in landscape |
+| Strip | About 50 pt tall: large mic with a level display, return, delete, globe. The mic's color and level show the state, so words appear only for problems. No letters or punctuation keys |
+| Layout | Mic, return, delete and globe grouped on the right, with a setting to flip them left. Messages appear beside them. Changed on 2026-12-21: the globe had been alone at the far end, next to a constant hint. Never put a control in the center: that is the fold on an open Duo in landscape |
 | Interaction | Tap to start, tap to stop. Words appear in the app's text box as they're heard, and settle on stop. Changed on 2026-12-21 from inserting on stop, after the owner used build 1 |
 | Cleanup | Punctuation, capitals, drop "um" and "uh". Never reword. Can be turned off |
 | Custom words | Second build, edited in the app |

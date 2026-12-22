@@ -1,8 +1,9 @@
 import UIKit
 
-/// The whole keyboard: a status line with delete, return and the mic grouped
-/// at one side. Dictated words appear in the app, not here. Nothing sits in the center, which is the fold on an open
-/// iPhone Duo in landscape.
+/// The whole keyboard: the mic, return, delete and globe grouped at one side,
+/// with room beside them for a message when something needs saying. Dictated
+/// words appear in the app, not here. Nothing sits in the center, which is the
+/// fold on an open iPhone Duo in landscape.
 final class StripView: UIView {
     static let height: CGFloat = 50
 
@@ -12,7 +13,9 @@ final class StripView: UIView {
     let globe = StripView.key("globe", label: "Next keyboard")
     let status = UILabel()
 
-    var controlsOnLeft = false { didSet { if controlsOnLeft != oldValue { setNeedsLayout() } } }
+    var controlsOnLeft = false {
+        didSet { if controlsOnLeft != oldValue { setNeedsLayout() } }
+    }
     var showsGlobe = true { didSet { if showsGlobe != oldValue { setNeedsLayout() } } }
     /// True when iOS draws its own globe and mic over the strip's ends.
     var avoidsSystemButtons = false {
@@ -21,14 +24,17 @@ final class StripView: UIView {
 
     private static let keyWidth: CGFloat = 44
     private static let micWidth: CGFloat = 64
-    private static let gap: CGFloat = 4
+    private static let gap: CGFloat = 6
+    /// Sets the globe apart from delete, so a missed delete doesn't switch keyboards.
+    private static let groupGap: CGFloat = 14
     private static let edge: CGFloat = 6
     /// Clears the system's globe and mic, which the safe area leaves out.
     private static let systemButtonInset: CGFloat = 54
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        status.font = .systemFont(ofSize: 17)
+        status.font = .systemFont(ofSize: 15)
+        status.numberOfLines = 2
         status.textColor = .secondaryLabel
         status.adjustsFontSizeToFitWidth = true
         status.minimumScaleFactor = 0.75
@@ -50,13 +56,13 @@ final class StripView: UIView {
         place(mic, width: Self.micWidth)
         place(returnKey, width: Self.keyWidth)
         place(delete, width: Self.keyWidth)
-        var end = bounds.width - inset
+        x += Self.groupGap - Self.gap
         if showsGlobe {
-            globe.frame = frame(from: end - Self.keyWidth, width: Self.keyWidth)
-            end -= Self.keyWidth + Self.gap
+            place(globe, width: Self.keyWidth)
+            x += Self.groupGap - Self.gap
         }
-        x += Self.gap
-        status.frame = frame(from: x, width: max(0, end - x - Self.gap))
+        status.textAlignment = controlsOnLeft ? .left : .right
+        status.frame = frame(from: x, width: max(0, bounds.width - inset - x))
     }
 
     private func frame(from start: CGFloat, width: CGFloat) -> CGRect {
@@ -64,9 +70,11 @@ final class StripView: UIView {
     }
 
     private static func key(_ symbol: String, label: String) -> UIButton {
-        var configuration = UIButton.Configuration.plain()
+        var configuration = UIButton.Configuration.gray()
+        configuration.cornerStyle = .capsule
+        configuration.baseBackgroundColor = .tertiarySystemFill
         configuration.image = UIImage(systemName: symbol)
-        configuration.preferredSymbolConfigurationForImage = .init(pointSize: 19)
+        configuration.preferredSymbolConfigurationForImage = .init(pointSize: 18, weight: .medium)
         configuration.baseForegroundColor = .label
         configuration.contentInsets = .zero
         let button = UIButton(configuration: configuration)

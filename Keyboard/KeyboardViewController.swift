@@ -42,6 +42,7 @@ final class KeyboardViewController: UIInputViewController {
                                for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         strip.returnKey.addTarget(self, action: #selector(insertReturn), for: .touchUpInside)
         strip.globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+        strip.onSideChange = { [settings] in settings.controlsOnLeft = $0 }
     }
 
     override func viewWillAppear(_ animated: Bool) {

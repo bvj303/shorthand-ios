@@ -16,6 +16,8 @@ final class StripView: UIView {
     var controlsOnLeft = false {
         didSet { if controlsOnLeft != oldValue { setNeedsLayout() } }
     }
+    /// Called with the new `controlsOnLeft` after a swipe moves the controls.
+    var onSideChange: ((Bool) -> Void)?
     var showsGlobe = true { didSet { if showsGlobe != oldValue { setNeedsLayout() } } }
     /// True when iOS draws its own globe and mic over the strip's ends.
     var avoidsSystemButtons = false {
@@ -39,6 +41,14 @@ final class StripView: UIView {
         status.adjustsFontSizeToFitWidth = true
         status.minimumScaleFactor = 0.75
         [status, delete, returnKey, globe, mic].forEach(addSubview)
+        // iOS may not deliver touches on fully clear parts of a keyboard.
+        backgroundColor = UIColor(white: 0.5, alpha: 0.01)
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped))
+            swipe.direction = direction
+            swipe.delegate = self
+            addGestureRecognizer(swipe)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -65,6 +75,24 @@ final class StripView: UIView {
         status.frame = frame(from: x, width: max(0, bounds.width - inset - x))
     }
 
+    // MARK: - Swiping the controls to the other side
+
+    /// Only the empty space, because the mic and delete act on touch-down.
+    func canSwipe(from point: CGPoint) -> Bool { hitTest(point, with: nil) === self }
+
+    /// Moves the controls the way the swipe went. Ignored while dictating, so
+    /// the stop button stays put.
+    func swipe(toLeft: Bool) {
+        guard mic.phase == .idle, controlsOnLeft != toLeft else { return }
+        controlsOnLeft = toLeft
+        UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0) {
+            self.layoutIfNeeded()
+        }
+        onSideChange?(toLeft)
+    }
+
+    @objc private func swiped(_ gesture: UISwipeGestureRecognizer) { swipe(toLeft: gesture.direction == .left) }
+
     private func frame(from start: CGFloat, width: CGFloat) -> CGRect {
         CGRect(x: controlsOnLeft ? start : bounds.width - start - width, y: 3, width: width, height: bounds.height - 6)
     }
@@ -80,6 +108,12 @@ final class StripView: UIView {
         let button = UIButton(configuration: configuration)
         button.accessibilityLabel = label
         return button
+    }
+}
+
+extension StripView: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        canSwipe(from: touch.location(in: self))
     }
 }
 

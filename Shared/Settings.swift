@@ -26,7 +26,7 @@ enum EngineChoice: String, CaseIterable, Identifiable {
     }
 }
 
-/// Choices made in the app and read by the keyboard, through the App Group.
+/// Choices shared by the app and the keyboard, through the App Group.
 struct Settings {
     enum Key {
         static let controlsOnLeft = "controlsOnLeft"
@@ -40,7 +40,10 @@ struct Settings {
 
     var store = Self.store
 
-    var controlsOnLeft: Bool { store.bool(forKey: Key.controlsOnLeft) }
+    var controlsOnLeft: Bool {
+        get { store.bool(forKey: Key.controlsOnLeft) }
+        nonmutating set { store.set(newValue, forKey: Key.controlsOnLeft) }
+    }
     var removesFillers: Bool { store.object(forKey: Key.removesFillers) as? Bool ?? true }
     var engine: EngineChoice { store.string(forKey: Key.engine).flatMap(EngineChoice.init) ?? .speech }
 
